@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Taqdimot Markazi</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#04100f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taqdimot">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -22,7 +27,6 @@ body{margin:0;font-family:system-ui,Segoe UI,sans-serif;background:var(--bg);col
 @keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
 @keyframes shine{to{background-position:200% center}}
 @keyframes sweep{0%,65%{left:-70%}100%{left:140%}}
-/* GLASS */
 header,.card,.item,#vbar,button.sec,input{background:linear-gradient(135deg,rgba(255,255,255,.17) 0%,rgba(255,255,255,.04) 40%,rgba(255,255,255,.07) 70%,rgba(255,255,255,.14) 100%);-webkit-backdrop-filter:blur(9px) saturate(190%) brightness(1.1);backdrop-filter:blur(9px) saturate(190%) brightness(1.1);border:1px solid var(--gb);box-shadow:0 10px 36px rgba(0,0,0,.32),inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.12),inset 1px 0 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.08)}
 header,.card{overflow:hidden}
 header::before,.card::before{content:"";position:absolute;top:-60%;left:-70%;width:55%;height:220%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.2),transparent);transform:rotate(10deg);animation:sweep 10s ease-in-out infinite;pointer-events:none}
@@ -63,12 +67,15 @@ label{font-size:13px;color:var(--mu)}
 #th canvas{width:100%;border:2px solid transparent;border-radius:6px;cursor:pointer;flex-shrink:0}
 #th canvas.cur{border-color:var(--gold)}
 #vbody{flex:1;position:relative;overflow:hidden;min-width:0}
+#vbody.pz{touch-action:none}
 #vcont{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-#cv{max-width:100%;max-height:100%}
+#cv{max-width:100%;max-height:100%;transform-origin:center}
 iframe{width:100%;height:100%;border:0}
 .nav{position:absolute;top:0;bottom:0;width:18%;cursor:pointer}
 #ov{position:absolute;inset:0;z-index:5;pointer-events:none;touch-action:none}
 #laser{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ff3b3b 40%,rgba(255,59,59,0) 70%);box-shadow:0 0 18px 8px rgba(255,59,59,.7);display:none;z-index:6;pointer-events:none}
+#scr{position:absolute;inset:0;z-index:8;display:none;cursor:pointer}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:30;padding:10px 18px;border-radius:14px;display:none;background:rgba(10,40,36,.92);border:1px solid var(--gb);color:var(--tx);font-size:14px;max-width:90%;text-align:center}
 #md{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px}
 #md.show{display:flex}
 #md .card{max-width:340px;width:100%;text-align:center;margin:0}
@@ -108,82 +115,96 @@ iframe{width:100%;height:100%;border:0}
 
 <div class="card hide" id="up">
  <label>Papka (ixtiyoriy, masalan: Menejment)</label><input id="fi" list="fl" placeholder="Papkasiz yuklash uchun bo'sh qoldiring"><datalist id="fl"></datalist>
- <div class="drop" id="drop" onclick="f.click()">📂 Faylni shu yerga tashlang yoki bosing<br><small>PDF, PPTX, DOCX va boshqalar</small></div>
+ <div class="drop" id="drop" onclick="f.click()">📂 Faylni shu yerga tashlang yoki bosing<br><small>PDF, PPTX, DOCX, XLSX va boshqalar</small></div>
  <input type="file" id="f" class="hide" multiple>
  <div id="msg"></div>
 </div>
 
-<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><b>📑 Hujjatlarim</b><div class="row"><button class="sec" onclick="load()">↻ Yangilash</button><button class="sec" onclick="setup.classList.toggle('hide')">🔑</button></div></div>
+<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><b>📑 Hujjatlarim</b><div class="row"><button onclick="demo()">🎬 Demo</button><button class="sec hide" id="inst" onclick="install()">📲 O'rnatish</button><button class="sec" onclick="load()">↻</button><button class="sec" onclick="setup.classList.toggle('hide')">🔑</button></div></div>
 <input id="sq" placeholder="🔍 Hujjat qidirish…" oninput="q=this.value;render()"><div id="chips"></div><div id="list"></div></div>
 </main>
 
 <div id="viewer">
  <div id="vbar"><button class="sec" onclick="closeV()">✕</button><span id="vt"></span><span id="tm"></span>
- <button class="sec" id="bt0" onclick="setTool('')" title="Oddiy rejim">✋</button><button class="sec" id="bt1" onclick="setTool('pen')" title="Qalam (qayta bossangiz rang almashadi)">✏</button><button class="sec" id="bt2" onclick="setTool('laser')" title="Lazer">🔴</button><button class="sec" onclick="clr()" title="Chizmani tozalash">🧽</button><button class="sec" onclick="timer()" title="Taymer">⏱</button><button class="sec" id="bth" onclick="togTh()" title="Slaydlar">▦</button><button id="pr" class="sec">◀</button><button id="nx" class="sec">▶</button><button onclick="fs()">⛶</button></div>
- <div id="vwrap"><div id="th"></div><div id="vbody"><div id="vcont"></div><canvas id="ov"></canvas><div id="laser"></div></div></div>
+ <button class="sec" id="bt0" onclick="setTool('')" title="Oddiy rejim">✋</button><button class="sec" id="bt1" onclick="setTool('pen')" title="Qalam (qayta bossangiz rang almashadi)">✏</button><button class="sec" id="bt2" onclick="setTool('laser')" title="Lazer">🔴</button><button class="sec" onclick="clr()" title="Chizmani tozalash">🧽</button><button class="sec" onclick="timer()" title="Taymer">⏱</button><button class="sec" id="bap" onclick="auto()" title="Avto-varaqlash (A)">⏩</button><button class="sec" onclick="scrCycle()" title="Qora/oq ekran (B / W)">◼</button><button class="sec" id="bth" onclick="togTh()" title="Slaydlar (S)">▦</button><button id="pr" class="sec">◀</button><button id="nx" class="sec">▶</button><button onclick="fs()">⛶</button></div>
+ <div id="vwrap"><div id="th"></div><div id="vbody"><div id="vcont"></div><canvas id="ov"></canvas><div id="laser"></div><div id="scr" onclick="hideScr()"></div></div></div>
 </div>
 
 <div id="md" onclick="if(event.target==this)this.classList.remove('show')"><div class="card">
  <b id="mt"></b><br><div id="qr"></div><br><input id="mu" readonly onclick="this.select()">
  <div class="row" style="justify-content:center"><button onclick="cp()">📋 Nusxalash</button><button class="sec" onclick="md.classList.remove('show')">Yopish</button></div>
 </div></div>
+<div id="toast"></div>
 
 <script>
-const $=id=>document.getElementById(id), DIR='hujjatlar', DEF={o:'nodirbek5298',r:'hujjatlarim',b:'main',t:''};
-let cfg={...DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem('cfg')||'{}'))}catch(e){}
+const $=id=>document.getElementById(id), DIR='hujjatlar', DEF={o:'nodirbek5298',r:'hujjatlarim',b:'main',t:''}, OFF=['pptx','ppt','docx','doc','xlsx','xls'];
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}, ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let cfg={...DEF,...ld('cfg',{})};
 ['o','r','b','t'].forEach(k=>{$(k).value=cfg[k]||''});
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-let files=[],q='',fol='',opened=0;
+let files=[],q='',fol='',opened=0,fav=new Set(ld('fav',[])),rec=ld('rec',[]);
 const encp=p=>p.split('/').map(encodeURIComponent).join('/');
 const api=p=>`https://api.github.com/repos/${cfg.o}/${cfg.r}/contents/${encp(p)}`;
 const rel=x=>x.path.slice(DIR.length+1), fd=x=>rel(x).includes('/')?rel(x).split('/')[0]:'', ext=x=>x.name.split('.').pop().toLowerCase();
 const H=(extra={})=>({...(cfg.t?{Authorization:'Bearer '+cfg.t}:{}),Accept:'application/vnd.github+json',...extra});
 const say=m=>$('msg').textContent=m;
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2600)}
 function mode(){$('up').classList.toggle('hide',!cfg.t)}
-function saveCfg(){cfg={o:$('o').value.trim()||DEF.o,r:$('r').value.trim()||DEF.r,b:$('b').value.trim()||DEF.b,t:$('t').value.trim()};
- try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch(e){}
- $('setup').classList.add('hide');load()}
-function logout(){cfg.t='';$('t').value='';try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch(e){}$('setup').classList.add('hide');load()}
+function saveCfg(){cfg={o:$('o').value.trim()||DEF.o,r:$('r').value.trim()||DEF.r,b:$('b').value.trim()||DEF.b,t:$('t').value.trim()};sv('cfg',cfg);$('setup').classList.add('hide');load()}
+function logout(){cfg.t='';$('t').value='';sv('cfg',cfg);$('setup').classList.add('hide');load()}
 const ls=p=>fetch(api(p)+'?ref='+cfg.b+'&t='+Date.now(),{headers:H()});
 const note=t=>{$('list').innerHTML='';const p=document.createElement('p');p.style.color='var(--mu)';p.textContent=t;$('list').appendChild(p)};
 async function load(){
  mode();note('Yuklanmoqda…');
- const r=await ls(DIR);
- if(r.status==404){files=[];render();return}
- if(!r.ok){note('Xato: '+r.status);return}
- const a=await r.json(),all=a.filter(x=>x.type=='file'),dirs=a.filter(x=>x.type=='dir');
- const subs=await Promise.all(dirs.map(d=>ls(d.path).then(s=>s.ok?s.json():[])));
- subs.forEach(s=>all.push(...s.filter(x=>x.type=='file')));
- files=all.filter(x=>x.name!='.gitkeep');
+ try{
+  const r=await ls(DIR);
+  if(r.status==404)files=[];
+  else if(!r.ok){note('Xato: '+r.status);return}
+  else{const a=await r.json(),all=a.filter(x=>x.type=='file'),dirs=a.filter(x=>x.type=='dir');
+   const subs=await Promise.all(dirs.map(d=>ls(d.path).then(s=>s.ok?s.json():[])));
+   subs.forEach(s=>all.push(...s.filter(x=>x.type=='file')));
+   files=all.filter(x=>x.name!='.gitkeep');sv('fc',files)}
+ }catch(e){files=ld('fc',[]);toast('Oflayn: saqlangan ro\'yxat ko\'rsatilmoqda')}
  render();
  const p=new URLSearchParams(location.search).get('f');
  if(p&&!opened){opened=1;const x=files.find(y=>rel(y)==p);if(x)present(x,ext(x))}
 }
+const SP={'★':'⭐ Sevimli','🕘':'🕘 Oxirgi','':'Barchasi'};
 function render(){
- const fl=[...new Set(files.map(fd))].filter(Boolean).sort();
- if(fol&&!fl.includes(fol))fol='';
+ const fl=[...new Set(files.map(fd))].filter(Boolean).sort(),sp=fol=='★'||fol=='🕘';
+ if(fol&&!sp&&!fl.includes(fol))fol='';
  $('chips').innerHTML='';
- if(fl.length)['',...fl].forEach(f=>{const b=document.createElement('button');b.className=f==fol?'':'sec';b.textContent=f||'Barchasi';b.onclick=()=>{fol=f;render()};$('chips').appendChild(b)});
+ const cs=['',...(fav.size?['★']:[]),...(rec.length?['🕘']:[]),...fl];
+ if(cs.length>1)cs.forEach(f=>{const b=document.createElement('button');b.className=f==fol?'':'sec';b.textContent=SP[f]||f;b.onclick=()=>{fol=f;render()};$('chips').appendChild(b)});
  $('fl').innerHTML='';fl.forEach(f=>{const o=document.createElement('option');o.value=f;$('fl').appendChild(o)});
- const ql=q.toLowerCase(),L=files.filter(x=>(!fol||fd(x)==fol)&&rel(x).toLowerCase().includes(ql)).sort((a,b)=>rel(a).localeCompare(rel(b)));
+ const ql=q.toLowerCase();
+ let L=files.filter(x=>(fol=='★'?fav.has(rel(x)):fol=='🕘'?rec.includes(rel(x)):(!fol||fd(x)==fol))&&rel(x).toLowerCase().includes(ql));
+ L.sort(fol=='🕘'?(a,b)=>rec.indexOf(rel(a))-rec.indexOf(rel(b)):(a,b)=>rel(a).localeCompare(rel(b)));
  if(!L.length){note(files.length?'Hech narsa topilmadi.':'Hozircha hujjat yo\'q (repo private bo\'lsa, 🔑 orqali token kiriting).');return}
  $('list').innerHTML='';let last=null;
  L.forEach((x,i)=>{
-  if(fl.length&&fd(x)!==last){last=fd(x);const h=document.createElement('div');h.className='gh';h.textContent=last?'📁 '+last:'📄 Umumiy';$('list').appendChild(h)}
-  const e=ext(x),d=document.createElement('div');d.className='item';d.style.animationDelay=(i*.05)+'s';
+  if(fl.length&&!sp&&fd(x)!==last){last=fd(x);const h=document.createElement('div');h.className='gh';h.textContent=last?'📁 '+last:'📄 Umumiy';$('list').appendChild(h)}
+  const e=ext(x),r=rel(x),d=document.createElement('div');d.className='item';d.style.animationDelay=(i*.05)+'s';
   const tg=document.createElement('span');tg.className='tag';tg.textContent=e.toUpperCase();
   const nm=document.createElement('span');nm.className='nm';nm.textContent=x.name;
   const sz=document.createElement('small');sz.style.color='var(--mu)';sz.textContent=(x.size/1048576).toFixed(2)+' MB';nm.appendChild(document.createElement('br'));nm.appendChild(sz);
   d.append(tg,nm);
   const row=document.createElement('div');row.className='row';
   const B=(t,c,fn)=>{const b=document.createElement('button');b.textContent=t;if(c)b.className=c;b.onclick=fn;row.appendChild(b)};
-  if(e=='pdf'||e=='pptx'||e=='ppt')B('▶ Taqdim etish','',()=>present(x,e));
+  if(e=='pdf'||OFF.includes(e))B('▶ Taqdim etish','',()=>present(x,e));
+  B(fav.has(r)?'⭐':'☆','sec',()=>{fav.has(r)?fav.delete(r):fav.add(r);sv('fav',[...fav]);render()});
   B('🔗 Link / QR','sec',()=>share(x));
+  if(e=='pdf')B('📥 Oflaynga','sec',async()=>{toast('Saqlanmoqda…');try{await raw(x);toast('✓ Oflayn saqlandi')}catch(_){toast('Saqlab bo\'lmadi')}});
   B('⬇ Yuklab olish','sec',()=>dl(x));
   if(cfg.t){B('✎ Nom / ko\'chirish','sec',()=>ren(x));B('⟳ Almashtirish','sec',()=>rep(x));B('🗑 O\'chirish','dng',()=>del(x))}
   d.appendChild(row);$('list').appendChild(d)})
 }
-async function raw(x){const r=await fetch(x.url,{headers:H({Accept:'application/vnd.github.raw'})});if(!r.ok)throw 0;return r.blob()}
+async function raw(x){
+ const key='https://docs.local/'+x.sha;let ch;try{ch=await caches.open('docs')}catch(e){}
+ if(ch){const m=await ch.match(key);if(m)return m.blob()}
+ const r=await fetch(x.url,{headers:H({Accept:'application/vnd.github.raw'})});if(!r.ok)throw 0;const b=await r.blob();
+ if(ch)try{await ch.put(key,new Response(b.slice()))}catch(e){}
+ return b}
 async function dl(x){try{const b=await raw(x),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=x.name;a.click()}catch(e){alert('Yuklab olib bo\'lmadi')}}
 function b64(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.readAsDataURL(file)})}
 async function put(p,file){
@@ -213,32 +234,43 @@ function share(x){const u=location.origin+location.pathname+'?f='+encodeURICompo
  $('md').classList.add('show')}
 function cp(){const i=$('mu');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).catch(()=>document.execCommand('copy'))}
 
+/* Ilova sifatida o'rnatish */
+let dip=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('inst').classList.remove('hide')});
+function install(){if(dip){dip.prompt();dip=null;$('inst').classList.add('hide')}}
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
 /* Taqdimot */
 let pdf=null,pg=1,draws={},tid=0;
+const vb=$('vbody');
+function openV(name,isPdf){
+ $('viewer').classList.add('show');$('vt').textContent=name;$('vcont').innerHTML='<p style="color:#8fb3ad">Yuklanmoqda…</p>';
+ setTool('');draws={};dirty={};pdf=null;tid++;if(ap)auto();hideScr();resetZ();sizeOv();
+ $('th').classList.remove('open');$('th').innerHTML='';vb.classList.remove('pz');
+ ['bth','bap','pr','nx'].forEach(i=>$(i).style.display=isPdf?'':'none')}
+function startPdf(doc){pdf=doc;pg=1;vb.classList.add('pz');
+ $('vcont').innerHTML='<canvas id="cv"></canvas><div class="nav" style="left:0" onclick="navc(-1)"></div><div class="nav" style="right:0" onclick="navc(1)"></div>';
+ $('pr').onclick=()=>go(-1);$('nx').onclick=()=>go(1);draw()}
 async function present(x,e){
- $('viewer').classList.add('show');$('vt').textContent=x.name;const c=$('vcont');c.innerHTML='<p style="color:#8fb3ad">Yuklanmoqda…</p>';
- setTool('');draws={};pdf=null;tid++;sizeOv();$('th').classList.remove('open');$('th').innerHTML='';
- $('bth').style.display=e=='pdf'?'':'none';
- if(e=='pdf'){
-  try{const buf=await (await raw(x)).arrayBuffer();pdf=await pdfjsLib.getDocument({data:buf}).promise;pg=1;
-   c.innerHTML='<canvas id="cv"></canvas><div class="nav" style="left:0" onclick="go(-1)"></div><div class="nav" style="right:0" onclick="go(1)"></div>';draw()}
-  catch(err){c.innerHTML='<p style="color:#ff8d8d">PDF ochilmadi</p>'}
-  $('pr').onclick=()=>go(-1);$('nx').onclick=()=>go(1);$('pr').style.display=$('nx').style.display='';
- }else{
-  $('pr').style.display=$('nx').style.display='none';
-  c.innerHTML=`<iframe allowfullscreen src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(x.download_url)}"></iframe>`}
+ openV(x.name,e=='pdf');
+ const r=rel(x);rec=[r,...rec.filter(y=>y!=r)].slice(0,8);sv('rec',rec);
+ if(e=='pdf'){try{const buf=await (await raw(x)).arrayBuffer();startPdf(await pdfjsLib.getDocument({data:buf}).promise)}
+  catch(err){$('vcont').innerHTML='<p style="color:#ff8d8d">PDF ochilmadi</p>'}}
+ else if(!navigator.onLine)$('vcont').innerHTML='<p style="color:#ff8d8d;padding:20px;text-align:center">Word/Excel/PowerPoint ko\'rish uchun internet kerak.<br>Oflayn ishlashi uchun hujjatni PDF qilib yuklang.</p>';
+ else $('vcont').innerHTML=`<iframe allowfullscreen src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(x.download_url)}"></iframe>`;
 }
-async function draw(){const p=await pdf.getPage(pg),w=$('vbody'),v=p.getViewport({scale:1}),dp=devicePixelRatio||1,
- s=Math.min(w.clientWidth/v.width,w.clientHeight/v.height)*dp,vp=p.getViewport({scale:s}),c=$('cv');
+async function draw(){const p=await pdf.getPage(pg),dp=devicePixelRatio||1,v=p.getViewport({scale:1}),
+ s=Math.min(vb.clientWidth/v.width,vb.clientHeight/v.height)*dp,vp=p.getViewport({scale:s}),c=$('cv');
  c.width=vp.width;c.height=vp.height;c.style.width=vp.width/dp+'px';c.style.height=vp.height/dp+'px';
  await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;$('vt').textContent=pg+' / '+pdf.numPages;
- sizeOv();restore();mark()}
+ sizeOv();restore();mark();resetZ()}
 function go(d){if(!pdf)return;jump(pg+d)}
-function jump(n){if(!pdf||n<1||n>pdf.numPages)return;saveDraw();pg=n;draw()}
+function navc(d){if(z>1)return;go(d)}
+function jump(n){if(!pdf||n<1||n>pdf.numPages)return;saveDraw();hideScr();pg=n;draw()}
 function fs(){const v=$('viewer');document.fullscreenElement?document.exitFullscreen():v.requestFullscreen&&v.requestFullscreen()}
-function closeV(){if(document.fullscreenElement)document.exitFullscreen();if(tm)timer();setTool('');tid++;pdf=null;
- $('viewer').classList.remove('show');$('vcont').innerHTML='';$('th').innerHTML='';$('th').classList.remove('open');
- if(location.search){history.replaceState(null,'',location.pathname)}}
+function closeV(){if(document.fullscreenElement)document.exitFullscreen();if(tm)timer();if(ap)auto();setTool('');hideScr();tid++;pdf=null;
+ $('viewer').classList.remove('show');$('vcont').innerHTML='';$('th').innerHTML='';$('th').classList.remove('open');vb.classList.remove('pz');
+ if(location.search)history.replaceState(null,'',location.pathname)}
 
 /* Slaydlar ro'yxati */
 function togTh(){const t=$('th');t.classList.toggle('open');if(t.classList.contains('open')&&!t.children.length)thumbs();
@@ -251,8 +283,8 @@ function mark(){document.querySelectorAll('#th canvas').forEach(c=>{const on=c.d
 /* Qalam va lazer */
 const ov=$('ov'),laser=$('laser'),COL=['#ffd36b','#ff5a5a','#3ee0cf','#ffffff'];
 let tool='',pc=0,pen=0,last,dirty={};
-function sizeOv(){const b=$('vbody');ov.width=b.clientWidth;ov.height=b.clientHeight}
-function setTool(t){if(t=='pen'&&tool=='pen')pc=(pc+1)%COL.length;tool=(t=='laser'&&tool=='laser')?'':t;
+function sizeOv(){ov.width=vb.clientWidth;ov.height=vb.clientHeight}
+function setTool(t){if(t=='pen'&&tool=='pen')pc=(pc+1)%COL.length;tool=(t=='laser'&&tool=='laser')?'':t;if(tool)resetZ();
  ov.style.pointerEvents=tool?'auto':'none';ov.style.cursor=tool=='laser'?'none':'crosshair';laser.style.display='none';
  ['bt0','bt1','bt2'].forEach((id,i)=>$(id).classList.toggle('on',(i==0&&!tool)||(i==1&&tool=='pen')||(i==2&&tool=='laser')));
  $('bt1').style.color=tool=='pen'?COL[pc]:''}
@@ -275,12 +307,57 @@ function tick(){const el=$('tm'),m=Math.floor(left/60),s=left%60;
  el.textContent='⏱ '+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');el.style.color=left<=60?'#ff7b7b':'var(--gold)';
  if(left<=0){clearInterval(tm);tm=null;el.textContent='⏰ Vaqt tugadi!';navigator.vibrate&&navigator.vibrate([300,150,300]);return}left--}
 
+/* Avto-varaqlash */
+let ap=null;
+function auto(){if(ap){clearInterval(ap);ap=null;$('bap').classList.remove('on');return}
+ if(!pdf)return;const s=parseFloat(prompt('Necha soniyada bir slayd?','15'));if(!s||s<1)return;
+ ap=setInterval(()=>{pg<pdf.numPages?go(1):jump(1)},s*1000);$('bap').classList.add('on')}
+
+/* Qora / oq ekran */
+function hideScr(){$('scr').style.display='none'}
+function scr(c){const s=$('scr');if(s.style.display=='block'&&s.dataset.c==c)return hideScr();s.dataset.c=c;s.style.background=c;s.style.display='block'}
+function scrCycle(){const s=$('scr');if(s.style.display!='block')scr('#000');else if(s.dataset.c=='#000')scr('#fff');else hideScr()}
+
+/* Swipe va zoom */
+let z=1,tx=0,ty=0,t0=null,pd=0,zs=1;
+const applyZ=()=>{const c=$('cv');if(c)c.style.transform=`translate(${tx}px,${ty}px) scale(${z})`};
+const resetZ=()=>{z=1;tx=ty=0;applyZ()};
+const dist=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+vb.addEventListener('touchstart',e=>{if(!pdf||tool)return;
+ if(e.touches.length==2){pd=dist(e);zs=z;t0=null}
+ else if(e.touches.length==1){const t=e.touches[0];t0={x:t.clientX,y:t.clientY,tx,ty}}},{passive:true});
+vb.addEventListener('touchmove',e=>{if(!pdf||tool)return;
+ if(e.touches.length==2&&pd){z=Math.min(5,Math.max(1,zs*dist(e)/pd));if(z==1)tx=ty=0;applyZ()}
+ else if(e.touches.length==1&&t0&&z>1){const t=e.touches[0];tx=t0.tx+t.clientX-t0.x;ty=t0.ty+t.clientY-t0.y;applyZ()}},{passive:true});
+vb.addEventListener('touchend',e=>{if(e.touches.length<2)pd=0;if(!pdf||tool||!t0||z>1||e.touches.length)return;
+ const t=e.changedTouches[0],dx=t.clientX-t0.x,dy=t.clientY-t0.y;
+ if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)go(dx<0?1:-1);t0=null});
+vb.addEventListener('wheel',e=>{if(!pdf||tool||!e.ctrlKey)return;e.preventDefault();z=Math.min(5,Math.max(1,z*(e.deltaY<0?1.1:.9)));if(z==1)tx=ty=0;applyZ()},{passive:false});
+
+/* Demo (internet va fayl shart emas) */
+function demo(){
+ const S=[['Taqdimot Markazi','Demo — barcha imkoniyatlar'],['✏ Qalam va 🔴 lazer','P / L tugmasi yoki panel. Slaydga chizib ko\'ring!'],['👆 Swipe va zoom','Barmoq bilan surib varaqlang, ikki barmoq bilan kattalashtiring'],['◼ Qora / oq ekran','B va W tugmalari — ekranni vaqtincha o\'chirish'],['⏱ Taymer va ⏩ avto','Vaqt sanaladi, slaydlar o\'zi almashadi'],['📥 Oflayn rejim','Hujjatni oldindan saqlang — internetsiz ham ochiladi']];
+ const doc={numPages:S.length,getPage:async i=>({
+  getViewport:({scale})=>({width:800*scale,height:450*scale,scale}),
+  render:({canvasContext:c,viewport:v})=>{const k=v.width/800;c.save();c.scale(k,k);
+   const g=c.createLinearGradient(0,0,800,450);g.addColorStop(0,'#06302c');g.addColorStop(1,'#031210');c.fillStyle=g;c.fillRect(0,0,800,450);
+   c.strokeStyle='rgba(31,200,184,.35)';c.lineWidth=1.5;
+   for(let x=0;x<=800;x+=100)for(let y=0;y<=450;y+=100){c.strokeRect(x+25,y+25,50,50);c.save();c.translate(x+50,y+50);c.rotate(Math.PI/4);c.strokeRect(-25,-25,50,50);c.restore()}
+   c.fillStyle='rgba(3,18,16,.8)';c.fillRect(50,130,700,170);
+   c.strokeStyle='#d9b45a';c.lineWidth=4;c.strokeRect(14,14,772,422);
+   c.textAlign='center';c.fillStyle='#fff';c.font='bold 44px system-ui,sans-serif';c.fillText(S[i-1][0],400,205);
+   c.fillStyle='#d9b45a';c.font='22px system-ui,sans-serif';c.fillText(S[i-1][1],400,258,660);
+   c.fillStyle='#9cc4bd';c.font='18px system-ui,sans-serif';c.fillText(i+' / '+S.length,400,415);c.restore();
+   return{promise:Promise.resolve()}}})};
+ openV('🎬 Demo',true);startPdf(doc);toast('Demo: ✏ chizing, 🔴 lazer, ⏩ avto, ◼ ekran, ▦ slaydlar')}
+
 addEventListener('keydown',e=>{
  if(e.key=='Escape'&&$('md').classList.contains('show')){$('md').classList.remove('show');return}
  if(!$('viewer').classList.contains('show')||e.target.tagName=='INPUT')return;
  if(['ArrowRight','PageDown',' '].includes(e.key))go(1);if(['ArrowLeft','PageUp'].includes(e.key))go(-1);
  if(e.key=='Escape'&&!document.fullscreenElement)closeV();
- const k=e.key.toLowerCase();if(k=='f')fs();if(k=='p')setTool('pen');if(k=='l')setTool('laser');if(k=='c')clr();if(k=='t')timer();if(k=='s'&&pdf)togTh()});
+ const k=e.key.toLowerCase();if(k=='f')fs();if(k=='p')setTool('pen');if(k=='l')setTool('laser');if(k=='c')clr();if(k=='t')timer();if(k=='s'&&pdf)togTh();
+ if(k=='a')auto();if(k=='b')scr('#000');if(k=='w')scr('#fff')});
 addEventListener('resize',()=>{if(pdf){saveDraw();draw()}});
 load();
 </script>
