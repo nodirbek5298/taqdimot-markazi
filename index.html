@@ -73,6 +73,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/p
 let files=[],q='',fol='',opened=0,fav=new Set(ld('fav',[])),rec=ld('rec',[]);
 const encp=p=>p.split('/').map(encodeURIComponent).join('/');
 const api=p=>`https://api.github.com/repos/${cfg.o}/${cfg.r}/contents/${encp(p)}`;
+const rawu=p=>`https://raw.githubusercontent.com/${cfg.o}/${cfg.r}/${cfg.b}/${encp(p)}`;
 const rel=x=>x.path.slice(DIR.length+1), fd=x=>rel(x).includes('/')?rel(x).split('/')[0]:'', ext=x=>x.name.split('.').pop().toLowerCase();
 const H=(extra={})=>({...(cfg.t?{Authorization:'Bearer '+cfg.t}:{}),Accept:'application/vnd.github+json',...extra});
 const say=m=>$('msg').textContent=m;
@@ -82,17 +83,35 @@ function saveCfg(){cfg={o:$('o').value.trim()||DEF.o,r:$('r').value.trim()||DEF.
 function logout(){cfg.t='';$('t').value='';sv('cfg',cfg);$('setup').classList.add('hide');load()}
 const ls=p=>fetch(api(p)+'?ref='+cfg.b+'&t='+Date.now(),{headers:H()});
 const note=t=>{$('list').innerHTML='';const p=document.createElement('p');p.style.color='var(--mu)';p.textContent=t;$('list').appendChild(p)};
+const httpErr=s=>{const e=new Error('http');e.http=s;return e};
+
+/* Ro'yxat: tokensiz — raw index.json (API limiti yo'q); token bilan — API */
+async function listApi(){
+ const r=await ls(DIR);
+ if(r.status==404)return[];
+ if(!r.ok)throw httpErr(r.status);
+ const a=await r.json(),all=a.filter(x=>x.type=='file'),dirs=a.filter(x=>x.type=='dir');
+ const subs=await Promise.all(dirs.map(d=>ls(d.path).then(s=>{if(!s.ok)throw httpErr(s.status);return s.json()})));
+ subs.forEach(s=>all.push(...s.filter(x=>x.type=='file')));
+ return all.filter(x=>x.name!='.gitkeep'&&x.path!=DIR+'/index.json')}
+async function syncIndex(){
+ try{const L=await listApi(),j=JSON.stringify(L.map(x=>({path:x.path,name:x.name,size:x.size,sha:x.sha})));
+  await put(DIR+'/index.json',new Blob([j],{type:'application/json'}))}
+ catch(e){toast('Ro\'yxat faylini yangilab bo\'lmadi')}}
 async function load(){
  mode();note('Yuklanmoqda…');
  try{
-  const r=await ls(DIR);
-  if(r.status==404)files=[];
-  else if(!r.ok){note('Xato: '+r.status);return}
-  else{const a=await r.json(),all=a.filter(x=>x.type=='file'),dirs=a.filter(x=>x.type=='dir');
-   const subs=await Promise.all(dirs.map(d=>ls(d.path).then(s=>s.ok?s.json():[])));
-   subs.forEach(s=>all.push(...s.filter(x=>x.type=='file')));
-   files=all.filter(x=>x.name!='.gitkeep');sv('fc',files)}
- }catch(e){files=ld('fc',[]);toast('Oflayn: saqlangan ro\'yxat ko\'rsatilmoqda')}
+  if(cfg.t)files=await listApi();
+  else{
+   const r=await fetch(rawu(DIR+'/index.json')+'?t='+Date.now());
+   if(r.ok)files=(await r.json()).map(x=>({...x,download_url:rawu(x.path)}));
+   else files=await listApi();
+  }
+  sv('fc',files);
+ }catch(e){
+  files=ld('fc',[]);
+  if(e.http&&!files.length){note('Xato: '+e.http+(e.http==403?' — GitHub vaqtincha cheklov qo\'ydi, birozdan keyin qayta urinib ko\'ring':''));return}
+  toast(e.http?'GitHub javob bermadi, saqlangan ro\'yxat ko\'rsatildi':'Oflayn: saqlangan ro\'yxat ko\'rsatilmoqda')}
  render();
  const p=new URLSearchParams(location.search).get('f');
  if(p&&!opened){opened=1;const x=files.find(y=>rel(y)==p);if(x)present(x,ext(x))}
@@ -130,7 +149,10 @@ function render(){
 async function raw(x){
  const key='https://docs.local/'+x.sha;let ch;try{ch=await caches.open('docs')}catch(e){}
  if(ch){const m=await ch.match(key);if(m)return m.blob()}
- const r=await fetch(x.url,{headers:H({Accept:'application/vnd.github.raw'})});if(!r.ok)throw 0;const b=await r.blob();
+ let r;
+ if(cfg.t&&x.url)r=await fetch(x.url,{headers:H({Accept:'application/vnd.github.raw'})});
+ else r=await fetch(rawu(x.path)+'?v='+x.sha);
+ if(!r.ok)throw 0;const b=await r.blob();
  if(ch)try{await ch.put(key,new Response(b.slice()))}catch(e){}
  return b}
 async function dl(x){try{const b=await raw(x),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=x.name;a.click()}catch(e){alert('Yuklab olib bo\'lmadi')}}
@@ -143,17 +165,17 @@ async function upAll(fs_){
  if(!cfg.t){say('Yuklash uchun 🔑 orqali token kiriting');setup.classList.remove('hide');return}
  const fo=$('fi').value.replace(/[\\/]+/g,'-').replace(/^\.+/,'').trim();
  for(const f of fs_){say('Yuklanmoqda: '+f.name+' …');try{await put(DIR+'/'+(fo?fo+'/':'')+f.name,f)}catch(e){say('Xato: '+f.name+' ('+e.message+')');return}}
- say('✓ Yuklandi');load()}
+ say('Ro\'yxat yangilanmoqda…');await syncIndex();say('✓ Yuklandi');load()}
 $('f').onchange=e=>upAll([...e.target.files]);
 const dr=$('drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');
 dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');upAll([...e.dataTransfer.files])};
 const delp=x=>fetch(api(x.path),{method:'DELETE',headers:H({'Content-Type':'application/json'}),body:JSON.stringify({message:'delete',sha:x.sha,branch:cfg.b})});
-async function del(x){if(!confirm(rel(x)+' o\'chirilsinmi?'))return;await delp(x);load()}
+async function del(x){if(!confirm(rel(x)+' o\'chirilsinmi?'))return;await delp(x);await syncIndex();load()}
 async function ren(x){const n=(prompt('Yangi nom (papkaga ko\'chirish: Papka/nom.pdf):',rel(x))||'').replace(/^\/+/,'').trim();
  if(!n||n==rel(x)||n.split('/').includes('..'))return;say('Bajarilmoqda…');
- try{const b=await raw(x);await put(DIR+'/'+n,b);await delp(x);say('✓ Tayyor')}catch(e){say('Xato')}load()}
+ try{const b=await raw(x);await put(DIR+'/'+n,b);await delp(x);await syncIndex();say('✓ Tayyor')}catch(e){say('Xato')}load()}
 function rep(x){const i=document.createElement('input');i.type='file';i.onchange=async()=>{const f=i.files[0];if(!f)return;say('Almashtirilmoqda…');
- try{await put(x.path,f);say('✓ Tahrirlangan fayl almashtirildi')}catch(e){say('Xato')}load()};i.click()}
+ try{await put(x.path,f);await syncIndex();say('✓ Tahrirlangan fayl almashtirildi')}catch(e){say('Xato')}load()};i.click()}
 
 /* Link va QR */
 function share(x){const u=location.origin+location.pathname+'?f='+encodeURIComponent(rel(x));
@@ -185,7 +207,7 @@ async function present(x,e){
  if(e=='pdf'){try{const buf=await (await raw(x)).arrayBuffer();startPdf(await pdfjsLib.getDocument({data:buf}).promise)}
   catch(err){$('vcont').innerHTML='<p style="color:#ff8d8d">PDF ochilmadi</p>'}}
  else if(!navigator.onLine)$('vcont').innerHTML='<p style="color:#ff8d8d;padding:20px;text-align:center">Word/Excel/PowerPoint ko\'rish uchun internet kerak.<br>Oflayn ishlashi uchun hujjatni PDF qilib yuklang.</p>';
- else $('vcont').innerHTML=`<iframe allowfullscreen src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(x.download_url)}"></iframe>`;
+ else $('vcont').innerHTML=`<iframe allowfullscreen src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(x.download_url||rawu(x.path))}"></iframe>`;
 }
 async function draw(){const p=await pdf.getPage(pg),dp=devicePixelRatio||1,v=p.getViewport({scale:1}),
  s=Math.min(vb.clientWidth/v.width,vb.clientHeight/v.height)*dp,vp=p.getViewport({scale:s}),c=$('cv');
